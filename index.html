@@ -1,0 +1,238 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#000000">
+<title>God's Eye View</title>
+<link href="https://fonts.googleapis.com/css2?family=Rajdhani:wght@500;700&family=Inter:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{--hud:#7fe7ff;--warn:#ffb03a;--quake:#ff4d4d;--sat:#c9ff5c;--glass:rgba(6,14,22,.72);--line:rgba(127,231,255,.28)}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;background:#000;color:#e8f6fb;font:15px/1.4 Inter,system-ui,sans-serif;overflow:hidden}
+#globe{position:fixed;inset:0}
+.hud{position:fixed;z-index:5;pointer-events:none}
+.hud>*{pointer-events:auto}
+#top{top:0;left:0;right:0;padding:calc(env(safe-area-inset-top) + 10px) 14px 10px;display:flex;justify-content:space-between;align-items:flex-start;gap:10px;background:linear-gradient(#000c,#0000)}
+h1{margin:0;font:700 22px/1 Rajdhani,sans-serif;letter-spacing:.12em;color:var(--hud);text-shadow:0 0 12px #7fe7ff88}
+#clock{font:500 13px Rajdhani,sans-serif;color:#9fc7d4;margin-top:4px}
+#stats{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
+.chip{font:600 12px Inter;padding:5px 9px;border:1px solid var(--line);border-radius:20px;background:var(--glass);backdrop-filter:blur(8px);white-space:nowrap}
+.chip b{font-weight:600}
+#bar{bottom:0;left:0;right:0;padding:10px 10px calc(env(safe-area-inset-bottom) + 10px);background:linear-gradient(#0000,#000d)}
+#layers{display:flex;gap:6px;overflow-x:auto;padding-bottom:8px;scrollbar-width:none}
+#layers::-webkit-scrollbar{display:none}
+.tg{flex:none;min-height:40px;padding:0 13px;border-radius:20px;border:1px solid var(--line);background:var(--glass);color:#cfe9f1;font:600 13px Inter;backdrop-filter:blur(8px)}
+.tg.on{background:rgba(127,231,255,.18);border-color:var(--hud);color:#fff}
+.tg i{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:6px;vertical-align:1px}
+#search{display:flex;gap:6px}
+#search input{flex:1;min-height:42px;font-size:16px;padding:0 14px;border-radius:21px;border:1px solid var(--line);background:var(--glass);color:#fff;outline:none}
+#search input:focus{border-color:var(--hud)}
+#info{position:fixed;z-index:6;left:10px;right:10px;bottom:calc(env(safe-area-inset-bottom) + 112px);max-width:420px;margin:auto;padding:14px 16px;border:1px solid var(--hud);border-radius:14px;background:rgba(4,12,20,.9);backdrop-filter:blur(10px);display:none;box-shadow:0 0 30px #7fe7ff33}
+#info h2{margin:0 0 6px;font:700 20px Rajdhani;letter-spacing:.06em;color:var(--hud)}
+#info .g{display:grid;grid-template-columns:auto 1fr;gap:3px 12px;font-size:14px}
+#info .g span:nth-child(odd){color:#8fb3bf}
+#info button{position:absolute;top:8px;right:8px;width:36px;height:36px;border:0;background:none;color:#9fc7d4;font-size:22px}
+#msg{position:fixed;z-index:7;top:calc(env(safe-area-inset-top) + 70px);left:50%;transform:translateX(-50%);padding:6px 12px;border-radius:16px;background:var(--glass);border:1px solid var(--line);font-size:12px;color:#9fc7d4;display:none;max-width:90vw;text-align:center}
+.satdot{width:7px;height:7px;border-radius:50%;background:var(--sat);box-shadow:0 0 6px var(--sat);transform:translate(-50%,-50%);pointer-events:auto;cursor:pointer}
+.satdot.gps{background:#ffd75c;box-shadow:0 0 6px #ffd75c}
+.iss{pointer-events:auto;cursor:pointer;transform:translate(-50%,-50%);font:700 12px Rajdhani;color:#fff;display:flex;align-items:center;gap:4px;text-shadow:0 0 4px #000}
+.iss:before{content:"";width:12px;height:12px;border-radius:50%;background:#fff;box-shadow:0 0 12px 3px var(--hud)}
+#scan{position:fixed;inset:0;pointer-events:none;z-index:4;background:repeating-linear-gradient(0deg,#ffffff05 0 1px,transparent 1px 3px)}
+</style>
+</head>
+<body>
+<div id="globe"></div>
+<div id="scan"></div>
+
+<div id="top" class="hud">
+  <div><h1>GOD'S EYE</h1><div id="clock">--</div></div>
+  <div id="stats">
+    <span class="chip" style="color:var(--warn)">Flüge <b id="nF">…</b></span>
+    <span class="chip" style="color:var(--sat)">Satelliten <b id="nS">…</b></span>
+    <span class="chip" style="color:var(--quake)">Beben 24h <b id="nQ">…</b></span>
+  </div>
+</div>
+
+<div id="msg"></div>
+
+<div id="info"><button id="close" aria-label="Schließen">×</button><h2 id="iT"></h2><div class="g" id="iG"></div></div>
+
+<div id="bar" class="hud">
+  <div id="layers">
+    <button class="tg on" data-l="flights"><i style="background:var(--warn)"></i>Flüge</button>
+    <button class="tg on" data-l="sats"><i style="background:var(--sat)"></i>Satelliten</button>
+    <button class="tg on" data-l="iss"><i style="background:#fff"></i>ISS-Bahn</button>
+    <button class="tg on" data-l="quakes"><i style="background:var(--quake)"></i>Erdbeben</button>
+    <button class="tg on" data-l="night">Nacht</button>
+    <button class="tg on" data-l="spin">Drehen</button>
+    <button class="tg" id="me">Mein Standort</button>
+  </div>
+  <form id="search"><input id="q" placeholder="Flug suchen (z. B. DLH, THY, RYR …)" autocomplete="off" enterkeyhint="search"></form>
+</div>
+
+<script src="https://unpkg.com/globe.gl@2"></script>
+<script src="https://unpkg.com/satellite.js@5.0.0/dist/satellite.min.js"></script>
+<script>
+{
+const IMG='https://unpkg.com/three-globe@2.31.0/example/img/';
+const R=6371;
+const $=id=>document.getElementById(id);
+const on={flights:true,sats:true,iss:true,quakes:true,night:true,spin:true};
+let flights=[],sats=[],quakes=[],issPath=[];
+
+const msg=(t,ms=4000)=>{const m=$('msg');m.textContent=t;m.style.display='block';clearTimeout(msg.t);msg.t=setTimeout(()=>m.style.display='none',ms)};
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+const G=Globe()($('globe'))
+  .globeImageUrl(IMG+'earth-night.jpg')
+  .bumpImageUrl(IMG+'earth-topology.png')
+  .backgroundImageUrl(IMG+'night-sky.png')
+  .atmosphereColor('#7fe7ff').atmosphereAltitude(.18)
+  // Flüge
+  .pointsMerge(true).pointRadius(.12).pointAltitude(d=>.002+Math.min(d.alt,13000)/R/1000*2)
+  .pointColor(d=>d.alt>9000?'#ffb03a':d.alt>4000?'#ffd27a':'#fff1c9')
+  // Satelliten + ISS
+  .htmlElementsData([]).htmlLat('lat').htmlLng('lng').htmlAltitude('alt')
+  .htmlElement(d=>{const e=document.createElement('div');
+    if(d.iss){e.className='iss';e.textContent='ISS'}else{e.className='satdot'+(d.grp==='gps'?' gps':'')}
+    e.onclick=ev=>{ev.stopPropagation();showSat(d)};return e})
+  // ISS-Bahn
+  .pathPoints(d=>d).pathPointLat(p=>p[0]).pathPointLng(p=>p[1]).pathPointAlt(p=>p[2])
+  .pathColor(()=>['rgba(127,231,255,.9)','rgba(127,231,255,.1)']).pathStroke(1.2).pathTransitionDuration(0)
+  // Beben
+  .ringsData([]).ringColor(()=>t=>`rgba(255,77,77,${1-t})`).ringMaxRadius(d=>d.mag*1.2).ringPropagationSpeed(2).ringRepeatPeriod(1400)
+  .labelsData([]).labelText(d=>'M'+d.mag.toFixed(1)).labelSize(d=>.25+d.mag*.12).labelDotRadius(d=>.15+d.mag*.1)
+  .labelColor(()=>'#ff6b6b').labelResolution(2).labelAltitude(.002)
+  .onLabelClick(showQuake)
+  .onGlobeClick(({lat,lng})=>pickFlight(lat,lng));
+
+G.controls().autoRotate=true;G.controls().autoRotateSpeed=.35;
+G.pointOfView({lat:48,lng:15,altitude:2.4});
+addEventListener('resize',()=>G.width(innerWidth).height(innerHeight));
+
+// ---------- Info-Panel ----------
+function info(title,rows){$('iT').textContent=title;
+  $('iG').innerHTML=rows.map(([k,v])=>`<span>${esc(k)}</span><span>${esc(v)}</span>`).join('');
+  $('info').style.display='block';G.controls().autoRotate=false}
+$('close').onclick=()=>{$('info').style.display='none';G.controls().autoRotate=on.spin};
+
+// ---------- Flüge (OpenSky) ----------
+async function loadFlights(){
+  if(!on.flights||document.hidden)return;
+  try{
+    const r=await fetch('https://opensky-network.org/api/states/all');
+    if(r.status===429)throw new Error('Limit erreicht – neuer Versuch später');
+    if(!r.ok)throw new Error('HTTP '+r.status);
+    const j=await r.json();
+    flights=(j.states||[]).filter(s=>s[5]!=null&&s[6]!=null&&!s[8]).map(s=>({
+      id:s[0],cs:(s[1]||'').trim(),country:s[2],lng:s[5],lat:s[6],alt:s[13]??s[7]??0,
+      spd:s[9]||0,hdg:s[10]||0,vr:s[11]||0,sq:s[14]}));
+    $('nF').textContent=flights.length.toLocaleString('de-DE');
+    G.pointsData(on.flights?flights:[]);
+  }catch(e){$('nF').textContent='–';msg('Flugdaten: '+e.message)}
+}
+function pickFlight(lat,lng){
+  if(!on.flights||!flights.length)return;
+  let best=null,bd=1e9;const c=Math.cos(lat*Math.PI/180);
+  for(const f of flights){const d=(f.lat-lat)**2+((f.lng-lng)*c)**2;if(d<bd){bd=d;best=f}}
+  const pov=G.pointOfView().altitude;if(!best||Math.sqrt(bd)>pov*1.5)return;
+  showFlight(best)}
+function showFlight(f){
+  info(f.cs||f.id.toUpperCase(),[['Herkunft',f.country],['Höhe',Math.round(f.alt).toLocaleString('de-DE')+' m'],
+   ['Tempo',Math.round(f.spd*3.6)+' km/h'],['Kurs',Math.round(f.hdg)+'°'],['Steigen',(f.vr>0?'+':'')+f.vr.toFixed(1)+' m/s'],
+   ['Position',f.lat.toFixed(2)+', '+f.lng.toFixed(2)],['Squawk',f.sq||'–'],['ICAO24',f.id]])}
+$('search').onsubmit=e=>{e.preventDefault();$('q').blur();
+  const q=$('q').value.trim().toUpperCase();if(!q)return;
+  const hits=flights.filter(f=>f.cs.toUpperCase().startsWith(q));
+  if(!hits.length)return msg('Kein Flug gefunden: '+q);
+  const f=hits[0];G.pointOfView({lat:f.lat,lng:f.lng,altitude:.6},1500);showFlight(f);
+  if(hits.length>1)msg(hits.length+' Treffer – zeige '+f.cs)};
+
+// ---------- Satelliten (CelesTrak + satellite.js) ----------
+const GROUPS=['stations','visual','gps-ops'];
+async function tle(g){
+  const k='ge_tle_'+g;
+  try{const c=JSON.parse(localStorage.getItem(k)||'null');if(c&&Date.now()-c.t<6*3600e3)return c.d}catch(e){}
+  const r=await fetch(`https://celestrak.org/NORAD/elements/gp.php?GROUP=${g}&FORMAT=tle`);
+  if(!r.ok)throw new Error('HTTP '+r.status);
+  const d=await r.text();try{localStorage.setItem(k,JSON.stringify({t:Date.now(),d}))}catch(e){}return d}
+async function loadSats(){
+  const seen=new Set();
+  for(const g of GROUPS){
+    try{const lines=(await tle(g)).split(/\r?\n/).map(l=>l.trim()).filter(Boolean);
+      for(let i=0;i+2<lines.length+1;i+=3){
+        const name=lines[i],l1=lines[i+1],l2=lines[i+2];if(!l1||!l2)break;
+        const id=l1.slice(2,7);if(seen.has(id))continue;seen.add(id);
+        try{sats.push({name,id,grp:g==='gps-ops'?'gps':g,rec:satellite.twoline2satrec(l1,l2),iss:id==='25544',lat:0,lng:0,alt:0})}catch(e){}
+      }}catch(e){msg('Satelliten ('+g+'): '+e.message)}
+  }
+  $('nS').textContent=sats.length;tickSats();renderSats();
+}
+function geo(rec,date){
+  const pv=satellite.propagate(rec,date);if(!pv.position)return null;
+  const g=satellite.eciToGeodetic(pv.position,satellite.gstime(date));
+  const v=pv.velocity?Math.hypot(pv.velocity.x,pv.velocity.y,pv.velocity.z):0;
+  return{lat:satellite.degreesLat(g.latitude),lng:satellite.degreesLong(g.longitude),h:g.height,v}}
+function tickSats(){
+  const now=new Date();
+  for(const s of sats){const p=geo(s.rec,now);if(!p){s.bad=true;continue}
+    s.lat=p.lat;s.lng=p.lng;s.h=p.h;s.v=p.v;s.alt=Math.min(p.h/R,1.2)}
+  const iss=sats.find(s=>s.iss);
+  if(iss){issPath=[];for(let m=-10;m<=95;m+=1){const p=geo(iss.rec,new Date(now.getTime()+m*60e3));if(p)issPath.push([p.lat,p.lng,p.h/R])}
+    // Bahn an der Datumsgrenze trennen
+    const segs=[[]];issPath.forEach((p,i)=>{if(i&&Math.abs(p[1]-issPath[i-1][1])>180)segs.push([]);segs[segs.length-1].push(p)});
+    G.pathsData(on.iss?segs:[])}
+}
+function renderSats(){
+  const list=sats.filter(s=>!s.bad&&(s.iss?(on.sats||on.iss):on.sats));
+  G.htmlElementsData(list)}
+function showSat(s){
+  info(s.name,[['NORAD-ID',s.id],['Gruppe',{stations:'Raumstation',visual:'Hell sichtbar',gps:'GPS'}[s.grp]||s.grp],
+   ['Höhe',Math.round(s.h).toLocaleString('de-DE')+' km'],['Tempo',Math.round(s.v*3600).toLocaleString('de-DE')+' km/h'],
+   ['Position',s.lat.toFixed(2)+', '+s.lng.toFixed(2)]])}
+
+// ---------- Erdbeben (USGS) ----------
+async function loadQuakes(){
+  try{const r=await fetch('https://earthquake.usgs.gov/earthquakes/feed/v1.0/summary/2.5_day.geojson');
+    const j=await r.json();
+    quakes=j.features.map(f=>({lng:f.geometry.coordinates[0],lat:f.geometry.coordinates[1],depth:f.geometry.coordinates[2],
+      mag:f.properties.mag||0,place:f.properties.place,time:f.properties.time,tsu:f.properties.tsunami}));
+    $('nQ').textContent=quakes.length;applyQuakes();
+  }catch(e){$('nQ').textContent='–';msg('Erdbeben: '+e.message)}
+}
+function applyQuakes(){G.labelsData(on.quakes?quakes:[]);G.ringsData(on.quakes?quakes.filter(q=>q.mag>=4):[])}
+function showQuake(q){
+  info('Erdbeben M'+q.mag.toFixed(1),[['Ort',q.place],['Zeit',new Date(q.time).toLocaleString('de-DE')],
+   ['Tiefe',Math.round(q.depth)+' km'],['Tsunami-Hinweis',q.tsu?'Ja':'Nein']])}
+
+// ---------- Schalter ----------
+document.querySelectorAll('.tg[data-l]').forEach(b=>b.onclick=()=>{
+  const l=b.dataset.l;on[l]=!on[l];b.classList.toggle('on',on[l]);
+  if(l==='flights'){G.pointsData(on.flights?flights:[]);if(on.flights&&!flights.length)loadFlights()}
+  if(l==='sats'||l==='iss'){renderSats();tickSats()}
+  if(l==='quakes')applyQuakes();
+  if(l==='night')G.globeImageUrl(IMG+(on.night?'earth-night.jpg':'earth-blue-marble.jpg'));
+  if(l==='spin')G.controls().autoRotate=on.spin;
+});
+$('me').onclick=()=>{
+  if(!navigator.geolocation)return msg('Standort nicht verfügbar');
+  navigator.geolocation.getCurrentPosition(p=>{
+    G.pointOfView({lat:p.coords.latitude,lng:p.coords.longitude,altitude:.5},1800);
+    on.spin=false;G.controls().autoRotate=false;document.querySelector('[data-l=spin]').classList.remove('on')},
+    ()=>msg('Standort wurde nicht freigegeben'))};
+
+// ---------- Uhr & Schleifen ----------
+const clk=()=>{const d=new Date();$('clock').textContent=d.toLocaleTimeString('de-DE')+'  ·  UTC '+d.toISOString().slice(11,19)};
+clk();setInterval(clk,1000);
+setInterval(()=>{if(sats.length&&!document.hidden){tickSats();renderSats()}},2000);
+setInterval(loadFlights,120e3);   // OpenSky ohne Konto: ca. 100 Abrufe/Tag
+setInterval(loadQuakes,300e3);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&Date.now()-(loadFlights.last||0)>120e3){loadFlights.last=Date.now();loadFlights()}});
+loadFlights.last=Date.now();loadFlights();loadSats();loadQuakes();
+}
+</script>
+</body>
+</html>
