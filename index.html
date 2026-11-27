@@ -40,6 +40,20 @@ h1{margin:0;font:700 22px/1 Rajdhani,sans-serif;letter-spacing:.12em;color:var(-
 .satdot.gps{background:#ffd75c;box-shadow:0 0 6px #ffd75c}
 .iss{pointer-events:auto;cursor:pointer;transform:translate(-50%,-50%);font:700 12px Rajdhani;color:#fff;display:flex;align-items:center;gap:4px;text-shadow:0 0 4px #000}
 .iss:before{content:"";width:12px;height:12px;border-radius:50%;background:#fff;box-shadow:0 0 12px 3px var(--hud)}
+#cam{position:fixed;inset:0;z-index:8;background:rgba(0,0,0,.85);display:none;align-items:center;justify-content:center;padding:calc(env(safe-area-inset-top) + 12px) 10px calc(env(safe-area-inset-bottom) + 12px)}
+#cam .box{width:100%;max-width:720px;background:#06101a;border:1px solid var(--hud);border-radius:14px;overflow:hidden;position:relative}
+#cam .vid{position:relative;aspect-ratio:16/9;background:#000}
+#cam iframe,#cam .vid img{position:absolute;inset:0;width:100%;height:100%;border:0;object-fit:cover}
+#cam .meta{padding:12px 14px}#cam h2{margin:0 0 4px;font:700 18px Rajdhani;color:var(--hud);padding-right:36px}
+#cam p{margin:0;color:#9fc7d4;font-size:13px}#cam a{color:var(--hud)}
+#cam .x{position:absolute;top:6px;right:6px;z-index:2;width:40px;height:40px;border-radius:50%;border:0;background:#000a;color:#fff;font-size:22px}
+#keyd{position:fixed;inset:0;z-index:9;background:rgba(0,0,0,.85);display:none;align-items:center;justify-content:center;padding:16px}
+#keyd .box{max-width:420px;width:100%;background:#06101a;border:1px solid var(--hud);border-radius:14px;padding:18px}
+#keyd h2{margin:0 0 8px;font:700 20px Rajdhani;color:var(--hud)}#keyd ol{padding-left:20px;margin:8px 0;color:#cfe9f1;font-size:14px}
+#keyd a{color:var(--hud)}#keyd input{width:100%;min-height:44px;font-size:16px;padding:0 12px;border-radius:10px;border:1px solid var(--line);background:#000;color:#fff;margin:8px 0}
+#keyd .row{display:flex;gap:8px;justify-content:flex-end}#keyd button{min-height:44px;padding:0 16px;border-radius:22px;border:1px solid var(--hud);background:none;color:#fff;font:600 14px Inter}
+#keyd button.p{background:var(--hud);color:#001}
+.camdot{pointer-events:auto;cursor:pointer;transform:translate(-50%,-50%);width:16px;height:16px;border-radius:4px;background:#ff3df2;box-shadow:0 0 8px #ff3df2;border:2px solid #fff}
 #scan{position:fixed;inset:0;pointer-events:none;z-index:4;background:repeating-linear-gradient(0deg,#ffffff05 0 1px,transparent 1px 3px)}
 </style>
 </head>
@@ -57,6 +71,12 @@ h1{margin:0;font:700 22px/1 Rajdhani,sans-serif;letter-spacing:.12em;color:var(-
 </div>
 
 <div id="msg"></div>
+<div id="cam"><div class="box"><button class="x" id="camX" aria-label="Schließen">×</button><div class="vid" id="camV"></div><div class="meta"><h2 id="camT"></h2><p id="camP"></p></div></div></div>
+<div id="keyd"><div class="box"><h2>Webcams freischalten</h2>
+<p style="margin:0;font-size:14px;color:#9fc7d4">Einmalig einen kostenlosen Windy-Schlüssel holen:</p>
+<ol><li>Öffne <a href="https://api.windy.com/keys" target="_blank" rel="noopener">api.windy.com/keys</a> und melde dich an</li><li>Neuen Schlüssel erstellen, Typ <b>Webcams API</b></li><li>Schlüssel kopieren und hier einfügen</li></ol>
+<input id="keyI" placeholder="Windy-Schlüssel" autocomplete="off" autocapitalize="off" spellcheck="false">
+<div class="row"><button id="keyC">Abbrechen</button><button class="p" id="keyS">Speichern</button></div></div></div>
 
 <div id="info"><button id="close" aria-label="Schließen">×</button><h2 id="iT"></h2><div class="g" id="iG"></div></div>
 
@@ -65,6 +85,7 @@ h1{margin:0;font:700 22px/1 Rajdhani,sans-serif;letter-spacing:.12em;color:var(-
     <button class="tg on" data-l="flights"><i style="background:var(--warn)"></i>Flüge</button>
     <button class="tg on" data-l="sats"><i style="background:var(--sat)"></i>Satelliten</button>
     <button class="tg on" data-l="iss"><i style="background:#fff"></i>ISS-Bahn</button>
+    <button class="tg" data-l="cams"><i style="background:#ff3df2"></i>Webcams</button>
     <button class="tg on" data-l="quakes"><i style="background:var(--quake)"></i>Erdbeben</button>
     <button class="tg on" data-l="night">Nacht</button>
     <button class="tg on" data-l="spin">Drehen</button>
@@ -80,7 +101,8 @@ h1{margin:0;font:700 22px/1 Rajdhani,sans-serif;letter-spacing:.12em;color:var(-
 const IMG='https://unpkg.com/three-globe@2.31.0/example/img/';
 const R=6371;
 const $=id=>document.getElementById(id);
-const on={flights:true,sats:true,iss:true,quakes:true,night:true,spin:true};
+const on={flights:true,sats:true,iss:true,quakes:true,night:true,spin:true,cams:false};
+const cams=new Map();
 let flights=[],sats=[],quakes=[],issPath=[];
 
 const msg=(t,ms=4000)=>{const m=$('msg');m.textContent=t;m.style.display='block';clearTimeout(msg.t);msg.t=setTimeout(()=>m.style.display='none',ms)};
@@ -97,6 +119,7 @@ const G=Globe()($('globe'))
   // Satelliten + ISS
   .htmlElementsData([]).htmlLat('lat').htmlLng('lng').htmlAltitude('alt')
   .htmlElement(d=>{const e=document.createElement('div');
+    if(d.cam){e.className='camdot';e.title=d.title;e.onclick=ev=>{ev.stopPropagation();openCam(d)};return e}
     if(d.iss){e.className='iss';e.textContent='ISS'}else{e.className='satdot'+(d.grp==='gps'?' gps':'')}
     e.onclick=ev=>{ev.stopPropagation();showSat(d)};return e})
   // ISS-Bahn
@@ -188,7 +211,7 @@ function tickSats(){
 }
 function renderSats(){
   const list=sats.filter(s=>!s.bad&&(s.iss?(on.sats||on.iss):on.sats));
-  G.htmlElementsData(list)}
+  G.htmlElementsData(on.cams?list.concat([...cams.values()]):list)}
 function showSat(s){
   info(s.name,[['NORAD-ID',s.id],['Gruppe',{stations:'Raumstation',visual:'Hell sichtbar',gps:'GPS'}[s.grp]||s.grp],
    ['Höhe',Math.round(s.h).toLocaleString('de-DE')+' km'],['Tempo',Math.round(s.v*3600).toLocaleString('de-DE')+' km/h'],
@@ -208,9 +231,54 @@ function showQuake(q){
   info('Erdbeben M'+q.mag.toFixed(1),[['Ort',q.place],['Zeit',new Date(q.time).toLocaleString('de-DE')],
    ['Tiefe',Math.round(q.depth)+' km'],['Tsunami-Hinweis',q.tsu?'Ja':'Nein']])}
 
+// ---------- Webcams (Windy) ----------
+const getKey=()=>{try{return localStorage.getItem('ge_windy')||''}catch(e){return''}};
+function askKey(){$('keyI').value=getKey();$('keyd').style.display='flex'}
+$('keyC').onclick=()=>{$('keyd').style.display='none';if(!getKey())setCams(false)};
+$('keyS').onclick=()=>{const k=$('keyI').value.trim();if(!k)return;try{localStorage.setItem('ge_windy',k)}catch(e){}
+  $('keyd').style.display='none';setCams(true)};
+function setCams(v){on.cams=v;document.querySelector('[data-l=cams]').classList.toggle('on',v);renderSats();if(v)loadCams()}
+let camBusy=false;
+async function loadCams(){
+  if(!on.cams||camBusy)return;const key=getKey();if(!key)return askKey();
+  const pov=G.pointOfView();
+  if(pov.altitude>1.6){msg('Zoom näher heran, um Webcams in der Gegend zu laden');}
+  const rad=Math.max(20,Math.min(250,Math.round(pov.altitude*400)));
+  camBusy=true;
+  try{
+    const u=`https://api.windy.com/webcams/api/v3/webcams?nearby=${pov.lat.toFixed(3)},${pov.lng.toFixed(3)},${rad}&limit=50&include=location,player,images,urls&lang=de`;
+    const r=await fetch(u,{headers:{'x-windy-api-key':key}});
+    if(r.status===401||r.status===403){msg('Windy-Schlüssel ungültig oder noch nicht aktiv (kann ein paar Minuten dauern)',6000);if(r.status===401)askKey();return}
+    if(!r.ok)throw new Error('HTTP '+r.status);
+    const j=await r.json();let n=0;
+    for(const w of j.webcams||[]){const L=w.location;if(!L)continue;
+      if(!cams.has(w.webcamId))n++;
+      cams.set(w.webcamId,{cam:true,id:w.webcamId,title:w.title,lat:L.latitude,lng:L.longitude,alt:.004,
+        city:L.city,country:L.country,player:w.player||{},img:w.images?.current?.preview||'',url:w.urls?.detail||'',status:w.status,upd:w.lastUpdatedOn})}
+    if(cams.size>600){const ks=[...cams.keys()].slice(0,cams.size-600);ks.forEach(k=>cams.delete(k))}
+    renderSats();msg(n?n+' Webcams in dieser Gegend geladen':'Keine neuen Webcams hier');
+  }catch(e){msg('Webcams: '+e.message)}finally{camBusy=false}
+}
+let camT;G.controls().addEventListener('end',()=>{if(on.cams){clearTimeout(camT);camT=setTimeout(loadCams,700)}});
+async function openCam(c){
+  // frische Daten holen (Bild-Links laufen nach 10 Min. ab)
+  try{const r=await fetch(`https://api.windy.com/webcams/api/v3/webcams/${encodeURIComponent(c.id)}?include=location,player,images,urls&lang=de`,{headers:{'x-windy-api-key':getKey()}});
+    if(r.ok){const w=await r.json();c.player=w.player||c.player;c.img=w.images?.current?.preview||c.img;c.url=w.urls?.detail||c.url}}catch(e){}
+  const p=c.player,src=p.live||p.day||p.month||'';
+  const v=$('camV');v.innerHTML='';
+  if(src&&/^https:\/\//.test(src)){const f=document.createElement('iframe');f.src=src;f.allow='autoplay; fullscreen';f.allowFullscreen=true;v.appendChild(f)}
+  else if(c.img){const i=document.createElement('img');i.src=c.img;i.alt='';v.appendChild(i)}
+  $('camT').textContent=c.title||'Webcam';
+  const P=$('camP');P.textContent=[c.city,c.country].filter(Boolean).join(', ')+(p.live?' · LIVE':' · Zeitraffer des Tages')+' · ';
+  if(c.url&&/^https:\/\//.test(c.url)){const a=document.createElement('a');a.href=c.url;a.target='_blank';a.rel='noopener';a.textContent='bei Windy öffnen';P.appendChild(a)}
+  $('cam').style.display='flex';G.controls().autoRotate=false}
+$('camX').onclick=()=>{$('cam').style.display='none';$('camV').innerHTML='';G.controls().autoRotate=on.spin};
+
 // ---------- Schalter ----------
 document.querySelectorAll('.tg[data-l]').forEach(b=>b.onclick=()=>{
-  const l=b.dataset.l;on[l]=!on[l];b.classList.toggle('on',on[l]);
+  const l=b.dataset.l;
+  if(l==='cams'){if(on.cams)return setCams(false);if(!getKey())return askKey();return setCams(true)}
+  on[l]=!on[l];b.classList.toggle('on',on[l]);
   if(l==='flights'){G.pointsData(on.flights?flights:[]);if(on.flights&&!flights.length)loadFlights()}
   if(l==='sats'||l==='iss'){renderSats();tickSats()}
   if(l==='quakes')applyQuakes();
@@ -221,7 +289,7 @@ $('me').onclick=()=>{
   if(!navigator.geolocation)return msg('Standort nicht verfügbar');
   navigator.geolocation.getCurrentPosition(p=>{
     G.pointOfView({lat:p.coords.latitude,lng:p.coords.longitude,altitude:.5},1800);
-    on.spin=false;G.controls().autoRotate=false;document.querySelector('[data-l=spin]').classList.remove('on')},
+    on.spin=false;G.controls().autoRotate=false;document.querySelector('[data-l=spin]').classList.remove('on');if(on.cams)setTimeout(loadCams,1900)},
     ()=>msg('Standort wurde nicht freigegeben'))};
 
 // ---------- Uhr & Schleifen ----------
