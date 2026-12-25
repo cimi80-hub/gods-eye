@@ -63,7 +63,7 @@ label{font-size:13px;color:var(--mut);display:block}input[type=range]{width:100%
 #msg{font-size:13px;color:var(--mut);margin-top:6px;text-align:center}
 .saved{display:flex;gap:6px;margin-top:6px}.saved button:first-child{flex:1;text-align:left;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 </style></head><body>
-<header><h1>Etiketten Studio<button id="connect">Verbinden</button></h1><div id="stage"><canvas id="cv"></canvas></div><div id="msg">D30 einschalten, dann „Verbinden“.</div></header>
+<header><h1>Etiketten Studio<button id="connect">Verbinden</button></h1><div id="stage"><canvas id="cv"></canvas></div><div id="msg">D30 einschalten, dann „Verbinden“. (Version 2)</div></header>
 
 <section><h2>Text</h2><textarea id="text" rows="3" placeholder="Dein Text … (mehrere Zeilen möglich)">Hallo Welt</textarea>
 <div class="row" id="inserts"><button data-i="date">Datum</button><button data-i="time">Uhrzeit</button><button data-i="num">Nummer {n}</button><button data-i="clear">Leeren</button></div>
@@ -2531,16 +2531,37 @@ $('png').onclick=()=>draw().toBlob(async b=>{const f=new File([b],'etikett.png',
 /* ---- Bluetooth (D30: Dienst ff00, Schreiben ff02) ---- */
 let dev=null, chr=null, busy=false;
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+const uuid=x=>`0000${x}-0000-1000-8000-00805f9b34fb`;
+const SERVICES=[uuid('ff00'),uuid('ffe0'),uuid('ae30'),'49535343-fe7d-4ae5-8fa9-9fafd205e455'];
+const why=e=>e?.message||(typeof e==='string'&&e)||(e&&JSON.stringify(e)!=='{}'&&JSON.stringify(e))||'ohne Fehlertext';
+async function findWriter(g){
+  // erst der bekannte D30-Kanal, sonst jeder beschreibbare Kanal der bekannten Dienste
+  try{const s=await g.getPrimaryService(SERVICES[0]);return await s.getCharacteristic(uuid('ff02'))}catch{}
+  let last;
+  for(const id of SERVICES){
+    try{const s=await g.getPrimaryService(id);
+      const c=(await s.getCharacteristics()).find(c=>c.properties.write||c.properties.writeWithoutResponse);
+      if(c)return c}catch(e){last=e}
+  }
+  throw last||'kein Druckkanal gefunden';
+}
 async function connect(){
   if(!navigator.bluetooth){msg('Dieser Browser kann kein Bluetooth. Bitte in der App „Bluefy“ öffnen.');return false}
+  let step='Geräteauswahl', error;
   try{
-    if(!dev){dev=await navigator.bluetooth.requestDevice({acceptAllDevices:true,optionalServices:[0xff00]});
-      dev.addEventListener('gattserverdisconnected',()=>{chr=null;$('connect').textContent='Verbinden';$('connect').classList.remove('on');msg('Verbindung getrennt.')})}
-    msg('Verbinde …');
-    const g=await dev.gatt.connect(), s=await g.getPrimaryService(0xff00);
-    chr=await s.getCharacteristic(0xff02);
-    $('connect').textContent='Verbunden ✓';$('connect').classList.add('on');msg('Verbunden mit '+(dev.name||'Drucker'));return true;
-  }catch(e){chr=null;dev=null;msg('Verbindung fehlgeschlagen: '+e.message);return false}
+    if(!dev){msg('Suche Drucker …');
+      dev=await navigator.bluetooth.requestDevice({acceptAllDevices:true,optionalServices:SERVICES});
+      dev.addEventListener('gattserverdisconnected',()=>{if(dev?.gatt?.connected)return;chr=null;$('connect').textContent='Verbinden';$('connect').classList.remove('on');if(!busy)msg('Verbindung getrennt.')})}
+  }catch(e){dev=null;msg(`Fehler bei ${step}: ${why(e)}`);return false}
+  for(let i=1;i<=3;i++){
+    try{
+      msg(`Verbinde mit ${dev.name||'Drucker'} (Versuch ${i} von 3) …`);
+      step='Verbindungsaufbau'; const g=await dev.gatt.connect(); await sleep(600);
+      step='Suche des Druckkanals'; chr=await findWriter(g);
+      $('connect').textContent='Verbunden ✓';$('connect').classList.add('on');msg('Verbunden mit '+(dev.name||'Drucker'));return true;
+    }catch(e){error=e;chr=null;try{dev.gatt.disconnect()}catch{}await sleep(1200)}
+  }
+  msg(`Fehler bei ${step} (${dev.name||'ohne Name'}): ${why(error)}`);dev=null;return false;
 }
 async function send(bytes){
   const u=Uint8Array.from(bytes);
@@ -2571,7 +2592,7 @@ $('print').onclick=async()=>{
     for(let i=0;i<n;i++){msg(`Drucke ${i+1} von ${n} …`);await printOne(S.start+i);await sleep(1500)}
     if((S.text+S.codeText).includes('{n}')){S.start+=n;sync()}
     msg('Fertig gedruckt ✓');
-  }catch(e){msg('Druckfehler: '+e.message)}finally{busy=false;$('print').disabled=false}
+  }catch(e){msg('Druckfehler: '+why(e))}finally{busy=false;$('print').disabled=false}
 };
 sync();list();document.fonts.ready.then(update);
 </script></body></html>
